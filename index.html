@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maga PRO v2</title>
+<style>
+body{margin:0;overflow:hidden;font-family:Arial;color:#fff;
+background:linear-gradient(180deg,#0a3d62,#145a32)}
+#stadium{position:fixed;inset:0;background:radial-gradient(circle at bottom,rgba(0,255,100,.25),transparent 40%)}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;
+background:rgba(255,255,255,.15);padding:10px;border-radius:15px;z-index:5}
+#player{position:fixed;bottom:25px;width:150px;height:22px;background:#00ff88;border-radius:20px;
+box-shadow:0 0 20px #00ff88;left:50%;transform:translateX(-50%)}
+.ball{position:fixed;font-size:38px}
+#settings,#gameover{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);
+justify-content:center;align-items:center;flex-direction:column;z-index:20}
+button,select,input{padding:10px;margin:8px;border-radius:10px}
+#credit{position:fixed;bottom:5px;right:8px}
+</style>
+</head>
+<body>
+<div id="stadium"></div>
+<div id="hud">
+<div>⚽ <span id="score">0</span> | 🏆 <span id="best">0</span></div>
+<button onclick="openSettings()">⚙️</button>
+</div>
+<div id="player"></div>
+
+<div id="settings">
+<h2>Настройки</h2>
+<label>Сложность</label>
+<select id="difficulty">
+<option value="1500">Лёгкий</option>
+<option value="1000" selected>Средний</option>
+<option value="600">Сложный</option>
+</select>
+<label>Громкость</label>
+<input id="volume" type="range" min="0" max="100" value="60">
+<label>Чувствительность</label>
+<input id="sens" type="range" min="1" max="3" value="2">
+<button onclick="closeSettings()">Сохранить</button>
+</div>
+
+<div id="gameover">
+<h1>GAME OVER</h1>
+<p id="result"></p>
+<button onclick="location.reload()">Играть снова</button>
+</div>
+
+<div id="credit">By Maga</div>
+
+<script>
+let score=0,gameEnded=false,spawnRate=1000;
+let best=parseInt(localStorage.getItem('magaBest')||0);
+best.textContent=best;
+
+const player=document.getElementById('player');
+const scoreEl=document.getElementById('score');
+const bestEl=document.getElementById('best');
+bestEl.textContent=best;
+
+function openSettings(){settings.style.display='flex'}
+function closeSettings(){
+ settings.style.display='none';
+ spawnRate=Number(difficulty.value);
+}
+
+function sound(freq,dur){
+ try{
+ const v=volume.value/100;
+ const c=new(window.AudioContext||window.webkitAudioContext)();
+ const o=c.createOscillator(),g=c.createGain();
+ o.connect(g);g.connect(c.destination);
+ g.gain.value=0.08*v;o.frequency.value=freq;
+ o.start();o.stop(c.currentTime+dur);
+ }catch(e){}
+}
+
+function move(x){
+ let s=Number(sens.value);
+ let pos=(x-player.offsetWidth/2)*s/2;
+ pos=Math.max(0,Math.min(innerWidth-player.offsetWidth,pos));
+ player.style.left=pos+'px';
+}
+addEventListener('touchmove',e=>move(e.touches[0].clientX));
+addEventListener('mousemove',e=>move(e.clientX));
+
+function endGame(){
+ if(gameEnded)return;
+ gameEnded=true;
+ sound(150,1);
+ try{speechSynthesis.speak(new SpeechSynthesisUtterance('Game Over'));}catch(e){}
+ result.innerHTML='Счёт: '+score+'<br>Рекорд: '+best;
+ gameover.style.display='flex';
+}
+
+function spawnBall(){
+ if(gameEnded)return;
+ let b=document.createElement('div');
+ b.className='ball'; b.textContent='⚽';
+ let x=Math.random()*(innerWidth-40), y=-50, speed=8;
+ b.style.left=x+'px'; document.body.appendChild(b);
+ let t=setInterval(()=>{
+ y+=speed; b.style.top=y+'px';
+ let br=b.getBoundingClientRect(), pr=player.getBoundingClientRect();
+ if(br.bottom>=pr.top&&br.left<pr.right&&br.right>pr.left){
+   score++; scoreEl.textContent=score; sound(800,.08);
+   if(score>best){best=score;localStorage.setItem('magaBest',best);bestEl.textContent=best;}
+   b.remove(); clearInterval(t);
+ }
+ if(y>innerHeight){b.remove();clearInterval(t);endGame();}
+ },16);
+}
+
+function loop(){
+ spawnBall();
+ setTimeout(loop,spawnRate);
+}
+loop();
+</script>
+</body></html>
